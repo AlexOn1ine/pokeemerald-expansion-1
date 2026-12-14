@@ -462,7 +462,7 @@ static void HandleSetEffectRemoveStatus(struct BattleCalcValues *cv, struct SetE
 {
     if (cv->onlyChecking) return;
 
-    bool32 canCureNonVolatile = (NumAffectedSpreadMoveTargets() > 1 || !IsMoveEffectBlockedByTarget(cv->abilities[se->effectBattler]));
+    bool32 canCureNonVolatile = (NumAffectedSpreadMoveTargets() > 1 || !IsMoveEffectBlockedByTarget(se->effectBattler, cv->abilities[se->effectBattler], cv->holdEffects[se->effectBattler]));
     u32 argStatus = GetMoveEffectArg_Status(cv->move);
     CureNonVolatile(cv, se, argStatus, canCureNonVolatile);
 }
@@ -1078,7 +1078,7 @@ static void HandleSetEffectFling(struct BattleCalcValues *cv, struct SetEffect *
 
         enum HoldEffect holdEffect = GetItemHoldEffect(item);
 
-        if (IsMoveEffectBlockedByTarget(cv->abilities[se->effectBattler]))
+        if (IsMoveEffectBlockedByTarget(se->effectBattler, cv->abilities[se->effectBattler], cv->holdEffects[se->effectBattler]))
         {
             BattleScriptPushAndSet(se->script, BattleScript_FlingBlockedByShieldDust);
             return;
@@ -1909,8 +1909,6 @@ static void HandleSetEffectSpeedSwap(struct BattleCalcValues *cv, struct SetEffe
 
     u32 temp;
     SWAP(gBattleMons[cv->battlerAtk].speed, gBattleMons[se->effectBattler].speed, temp);
-    gBattleMons[cv->battlerAtk].volatiles.speedSwapped = TRUE;
-    gBattleMons[se->effectBattler].volatiles.speedSwapped = TRUE;
     PrepareStringBattleWithWait(STRINGID_ATTACKERSWITCHEDSTATWITHTARGET, se->effectBattler);
     BattleScriptPushAndSet(se->script, BattleScript_WaitMessage);
 }
@@ -2142,7 +2140,7 @@ static void HandleSetEffectEncore(struct BattleCalcValues *cv, struct SetEffect 
 {
     enum BattlerId aromaVeilBattler = B_BATTLER_0;
     enum Move lastMove = gLastMoves[se->effectBattler];
-    s32 moveIndex;
+    enum MoveSlot moveIndex;
 
     if (IsMaxMove(lastMove) && GetActiveGimmick(se->effectBattler) != GIMMICK_DYNAMAX)
     {
@@ -2322,7 +2320,7 @@ static void TrySubstitute(struct BattleCalcValues *cv, struct SetEffect *se)
 
     if (se->moveEffect == MOVE_EFFECT_SUBSTITUTE)
     {
-        hp = GetNonDynamaxMaxHP(se->effectBattler) / factor;
+        hp = max(1, GetNonDynamaxMaxHP(se->effectBattler) / factor);
     }
     else // Shed Tail
     {
@@ -3055,7 +3053,9 @@ static void HandleSetEffectPsychoShift(struct BattleCalcValues *cv, struct SetEf
 
         gBattleScripting.savedStringId = GetStatus1String(attackerStatus);
 
-        TryActivateSleepClause(se->effectBattler, gBattlerPartyIndexes[se->effectBattler]);
+        if (attackerStatus & STATUS1_SLEEP)
+            TryActivateSleepClause(se->effectBattler, gBattlerPartyIndexes[se->effectBattler]);
+
         TrySynchronizeActivation(cv->battlerAtk, se->effectBattler, synchronizeEffect);
 
         BattleScriptPushAndSet(se->script, BattleScript_MoveEffectPsychoShift);
@@ -3547,12 +3547,12 @@ static void HandleSetEffectAfterYou(struct BattleCalcValues *cv, struct SetEffec
 
 static void HandleSetEffectReflectType(struct BattleCalcValues *cv, struct SetEffect *se)
 {
-    enum Species targetBaseSpecies = GetBaseSpecies(gBattleMons[se->effectBattler].species);
+    enum Species userBaseSpecies = GetBaseSpecies(gBattleMons[cv->battlerAtk].species);
     enum Type targetTypes[3];
     GetBattlerTypes(se->effectBattler, FALSE, targetTypes);
 
-    bool32 speciesTypeImmutable = targetBaseSpecies == SPECIES_ARCEUS
-                               || targetBaseSpecies == SPECIES_SILVALLY;
+    bool32 speciesTypeImmutable = userBaseSpecies == SPECIES_ARCEUS
+                               || userBaseSpecies == SPECIES_SILVALLY;
 
     bool32 isTeraActive = GetActiveGimmick(cv->battlerAtk) == GIMMICK_TERA;
 
@@ -4358,7 +4358,7 @@ static bool32 ShouldTryToApplyEffect(struct BattleCalcValues *cv, struct SetEffe
     if (cv->isStatusMove)
         return TRUE;
 
-    if (!se->primary && !affectsUser && IsMoveEffectBlockedByTarget(cv->abilities[se->effectBattler]))
+    if (!se->primary && !affectsUser && IsMoveEffectBlockedByTarget(se->effectBattler, cv->abilities[se->effectBattler], cv->holdEffects[se->effectBattler]))
         return FALSE;
 
     if (!se->primary

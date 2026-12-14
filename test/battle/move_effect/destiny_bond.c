@@ -103,7 +103,7 @@ SINGLE_BATTLE_TEST("Destiny Bond does not fail if used after failing (Gen7+)")
 }
 
 // can't be used at all in Raid, see "Documenting Dynamax"
-SINGLE_BATTLE_TEST("(DYNAMAX) Dynamaxed Pokemon are not affected by Destiny Bond")
+SINGLE_BATTLE_TEST("Dynamax: Dynamaxed Pokemon are not affected by Destiny Bond")
 {
     GIVEN {
         PLAYER(SPECIES_WOBBUFFET) { Speed(50); }

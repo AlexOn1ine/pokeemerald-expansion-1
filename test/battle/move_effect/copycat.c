@@ -62,7 +62,7 @@ DOUBLE_BATTLE_TEST("Copycat can copy a move that fainted its target")
     }
 }
 
-DOUBLE_BATTLE_TEST("(DYNAMAX) Dynamaxed Pokemon can have their base moves copied by Copycat")
+DOUBLE_BATTLE_TEST("Dynamax: Dynamaxed Pokemon can have their base moves copied by Copycat")
 {
     GIVEN {
         WITH_CONFIG(B_MEGA_EVO_TURN_ORDER, GEN_7); // TODO: Decouple this config from other gimmicks
